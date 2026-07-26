@@ -27,6 +27,16 @@ importers:
         specifier: ^2.1.1
         version: 2.1.9(@types/node@20.19.43)
 
+  packages/addin:
+    dependencies:
+      '@excel-hermes/shared':
+        specifier: workspace:*
+        version: link:../shared
+    devDependencies:
+      '@types/node':
+        specifier: ^20.14.0
+        version: 20.19.43
+
   packages/bridge:
     dependencies:
       '@excel-hermes/shared':
