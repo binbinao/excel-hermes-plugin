@@ -6,15 +6,34 @@ import path from 'node:path';
 const ROOT = path.dirname(path.dirname(fileURLToPath(import.meta.url)));
 
 const processes = [
-  { name: 'shared', color: '\x1b[36m', cmd: 'pnpm', args: ['--filter', '@excel-hermes/shared', 'run', 'dev'] },
-  { name: 'bridge', color: '\x1b[35m', cmd: 'pnpm', args: ['--filter', '@excel-hermes/bridge', 'run', 'dev'] },
-  { name: 'addin',  color: '\x1b[33m', cmd: 'pnpm', args: ['--filter', '@excel-hermes/addin',  'run', 'dev'] },
+  {
+    name: 'shared',
+    color: '\x1b[36m',
+    cmd: 'pnpm',
+    args: ['--filter', '@excel-hermes/shared', 'run', 'dev'],
+  },
+  {
+    name: 'bridge',
+    color: '\x1b[35m',
+    cmd: 'pnpm',
+    args: ['--filter', '@excel-hermes/bridge', 'run', 'dev'],
+  },
+  {
+    name: 'addin',
+    color: '\x1b[33m',
+    cmd: 'pnpm',
+    args: ['--filter', '@excel-hermes/addin', 'run', 'dev'],
+  },
 ];
 
 const RESET = '\x1b[0m';
 
 function runOne({ name, color, cmd, args }) {
-  const child = spawn(cmd, args, { cwd: ROOT, stdio: ['ignore', 'pipe', 'pipe'], env: process.env });
+  const child = spawn(cmd, args, {
+    cwd: ROOT,
+    stdio: ['ignore', 'pipe', 'pipe'],
+    env: process.env,
+  });
   const prefix = `${color}[${name}]${RESET} `;
   const relay = (chunk) => {
     const lines = chunk.toString().split('\n');
