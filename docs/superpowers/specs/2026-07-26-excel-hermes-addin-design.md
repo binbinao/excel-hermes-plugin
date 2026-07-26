@@ -99,23 +99,23 @@ excel-hermes-plugin/
 
 ### 3.1 Dependency list (initial)
 
-| Package | Purpose |
-|---|---|
-| `fastify`, `@fastify/cors`, `@fastify/static` | Bridge HTTP server |
-| `pino` | Structured logging |
-| `keytar` | OS keychain binding |
-| `opossum` | Circuit breaker for Hermes client |
-| `p-retry` | Exponential backoff for retries |
-| `commander` | Bridge CLI |
-| `tsx` (dev) | Run TS directly in dev |
-| `tsup` | Build shared + bridge to ESM/CJS |
-| `webpack`, `@microsoft/office-addin-*` | Build Add-in |
-| `react`, `react-dom`, `@fluentui/react` | Add-in UI |
-| `zustand` | Add-in state |
-| `react-markdown` | Render chat |
-| `office-js` types | Office Add-in type defs |
-| `vitest`, `@testing-library/react`, `jsdom` | Testing |
-| `nock` | HTTP mocking in tests |
+| Package                                       | Purpose                           |
+| --------------------------------------------- | --------------------------------- |
+| `fastify`, `@fastify/cors`, `@fastify/static` | Bridge HTTP server                |
+| `pino`                                        | Structured logging                |
+| `keytar`                                      | OS keychain binding               |
+| `opossum`                                     | Circuit breaker for Hermes client |
+| `p-retry`                                     | Exponential backoff for retries   |
+| `commander`                                   | Bridge CLI                        |
+| `tsx` (dev)                                   | Run TS directly in dev            |
+| `tsup`                                        | Build shared + bridge to ESM/CJS  |
+| `webpack`, `@microsoft/office-addin-*`        | Build Add-in                      |
+| `react`, `react-dom`, `@fluentui/react`       | Add-in UI                         |
+| `zustand`                                     | Add-in state                      |
+| `react-markdown`                              | Render chat                       |
+| `office-js` types                             | Office Add-in type defs           |
+| `vitest`, `@testing-library/react`, `jsdom`   | Testing                           |
+| `nock`                                        | HTTP mocking in tests             |
 
 ## 4. Data Flow per Capability
 
@@ -168,6 +168,7 @@ excel-hermes-plugin/
 ### 4.6 Writeback coordinator
 
 Add-in maintains a singleton FIFO queue:
+
 - Each `WriteCommand` has a UUID, source capability, payload, appliedAt.
 - Mutex prevents two writes against overlapping ranges within 1.5 s window; second write returns `WRITEBACK_CONFLICT`.
 - Bridge receives an audit POST after each successful write for telemetry-only logging.
@@ -206,6 +207,7 @@ log_payload_max_bytes = 0                   # 0 = no payload, metadata only
 ```
 
 CLI (`commander`):
+
 - `hermes-bridge start | stop | status | logs | doctor | config show|set | token set|erase | version`
 
 ### 5.3 Token vault
@@ -235,28 +237,30 @@ class HermesClient {
 ```
 
 Retry policy:
+
 - 5xx, 408, 502, 503, 504: exponential backoff 200 ms → 400 ms → 800 ms (max 3 attempts total).
 - 429: respect `Retry-After` header, up to 3 attempts.
 - 401: do not retry; throw `HERMES_AUTH_FAILED`.
 - Other 4xx: do not retry; return error to caller.
 
 Circuit breaker (`opossum`):
+
 - Open after 5 consecutive 5xx, half-open after 30 s, close on first success.
 
 Concurrency limit: a per-instance semaphore defaulting to 4 concurrent in-flight requests to Hermes.
 
 ### 5.5 Routes
 
-| Method + Path | Purpose |
-|---|---|
-| `GET /healthz` | Returns `{ status, hermes_configured, hermes_reachable, version }`. |
-| `GET /addin/*` | Static-serve `packages/addin/dist/*`. |
-| `POST /v1/hermes/chat` | Non-streaming call. |
-| `POST /v1/hermes/chat/stream` | SSE passthrough. |
-| `GET /v1/hermes/config` | Returns `baseUrl` (as a relative reference), `model`, `version`. Never includes secrets. |
-| `POST /v1/hermes/apply` | Audit log endpoint; Add-in posts WriteCommand results here for history. |
-| `POST /v1/hermes/admin/test` | Sends a 1-token test chat; used by the Settings panel. |
-| `GET /v1/hermes/custom-function/result?sheet=&cell=` | Polled by the Add-in task pane to retrieve completed `=HERMES.Q()` results (see §6.6). |
+| Method + Path                                        | Purpose                                                                                  |
+| ---------------------------------------------------- | ---------------------------------------------------------------------------------------- |
+| `GET /healthz`                                       | Returns `{ status, hermes_configured, hermes_reachable, version }`.                      |
+| `GET /addin/*`                                       | Static-serve `packages/addin/dist/*`.                                                    |
+| `POST /v1/hermes/chat`                               | Non-streaming call.                                                                      |
+| `POST /v1/hermes/chat/stream`                        | SSE passthrough.                                                                         |
+| `GET /v1/hermes/config`                              | Returns `baseUrl` (as a relative reference), `model`, `version`. Never includes secrets. |
+| `POST /v1/hermes/apply`                              | Audit log endpoint; Add-in posts WriteCommand results here for history.                  |
+| `POST /v1/hermes/admin/test`                         | Sends a 1-token test chat; used by the Settings panel.                                   |
+| `GET /v1/hermes/custom-function/result?sheet=&cell=` | Polled by the Add-in task pane to retrieve completed `=HERMES.Q()` results (see §6.6).   |
 
 CORS: `origin` allowed list includes Office web domains and the Bridge's own origin. Configurable via `cors_origin` in `[server]`.
 
@@ -369,22 +373,22 @@ MVP single locale (zh-CN); English strings kept as fallback. All strings go thro
 
 ```ts
 type BridgeError = {
-  code: string;                // e.g. 'HERMES_AUTH_FAILED'
-  message: string;             // developer-facing
-  userMessage: string;         // zh-CN user-facing
+  code: string; // e.g. 'HERMES_AUTH_FAILED'
+  message: string; // developer-facing
+  userMessage: string; // zh-CN user-facing
   retriable: boolean;
   details?: Record<string, unknown>;
 };
 ```
 
-| HTTP | Mapping |
-|---|---|
-| 400 | User validation — no retry |
-| 401 | `HERMES_AUTH_FAILED` — no auto-retry |
-| 408 / 504 | Timeout — retriable |
-| 429 | `HERMES_RATE_LIMITED` — retriable, respect Retry-After |
-| 500–599 | `HERMES_UNREACHABLE` or upstream 5xx — retriable |
-| 502 | Bridge cannot reach Hermes |
+| HTTP      | Mapping                                                |
+| --------- | ------------------------------------------------------ |
+| 400       | User validation — no retry                             |
+| 401       | `HERMES_AUTH_FAILED` — no auto-retry                   |
+| 408 / 504 | Timeout — retriable                                    |
+| 429       | `HERMES_RATE_LIMITED` — retriable, respect Retry-After |
+| 500–599   | `HERMES_UNREACHABLE` or upstream 5xx — retriable       |
+| 502       | Bridge cannot reach Hermes                             |
 
 ### 7.2 Business error codes (`shared/error-codes.ts`)
 
@@ -405,19 +409,20 @@ type BridgeError = {
 
 ### 7.3 User-visible presentation
 
-| Source | UX |
-|---|---|
-| Bridge down | Red top banner: "⚠ Bridge not running" + Start / Refresh buttons |
-| 401 | Settings banner + "Re-set token" button |
-| 429 | Inline above panel: "⚡ Rate limited, retrying in N s" |
-| 5xx | Inline banner: "🚧 Hermes temporarily unavailable (auto-retried N/M)" |
-| Truncation notice | Inline: "Data was truncated to first 50 rows" |
-| Write conflict | Modal: details + Cancel / Force overwrite |
-| Unknown | Red banner + "View logs" / "Copy diagnostic info" buttons |
+| Source            | UX                                                                    |
+| ----------------- | --------------------------------------------------------------------- |
+| Bridge down       | Red top banner: "⚠ Bridge not running" + Start / Refresh buttons      |
+| 401               | Settings banner + "Re-set token" button                               |
+| 429               | Inline above panel: "⚡ Rate limited, retrying in N s"                |
+| 5xx               | Inline banner: "🚧 Hermes temporarily unavailable (auto-retried N/M)" |
+| Truncation notice | Inline: "Data was truncated to first 50 rows"                         |
+| Write conflict    | Modal: details + Cancel / Force overwrite                             |
+| Unknown           | Red banner + "View logs" / "Copy diagnostic info" buttons             |
 
 ### 7.4 Streaming error handling
 
 Four end states for SSE:
+
 1. `DONE` — render completed.
 2. Network drop — render the partial, mark "incomplete, can be continued".
 3. Server-side business error — SSE event `error` with BridgeError payload.
@@ -426,6 +431,7 @@ Four end states for SSE:
 ### 7.5 Pre-flight validation
 
 Add-in validates before sending:
+
 - Selection ≥ 1 row and ≤ 5000 rows.
 - Prompt length 1–4000 chars.
 - Bridge healthy (poll `/healthz`).
@@ -436,12 +442,12 @@ Bridge re-validates as the trust boundary.
 
 ### 8.1 Frameworks & targets
 
-| Layer | Framework | Coverage target |
-|---|---|---|
-| `shared` | vitest | 95%+ |
-| `bridge` | vitest + nock | 85%+ |
-| `addin` | vitest + @testing-library + jsdom | 70–80% |
-| Optional E2E | Playwright + Office on the web | smoke |
+| Layer        | Framework                         | Coverage target |
+| ------------ | --------------------------------- | --------------- |
+| `shared`     | vitest                            | 95%+            |
+| `bridge`     | vitest + nock                     | 85%+            |
+| `addin`      | vitest + @testing-library + jsdom | 70–80%          |
+| Optional E2E | Playwright + Office on the web    | smoke           |
 
 Aggregate project minimum: 80% (per `~/.claude/rules/testing.md`).
 
@@ -557,14 +563,14 @@ Sequencing chosen so each step has a working end-to-end demo before the next add
 
 ## 11. Risks
 
-| Risk | Mitigation |
-|---|---|
-| Custom function streaming unavailable on Mac → UX feels async-broken | Document in README; phase it back into roadmap |
-| Users without Node.js cannot run Bridge | Ship pre-built Bridge binaries for macOS / Windows |
-| Hermes protocol changes (drops OAI-compat) | `hermes-client.ts` is the only file referencing types; rewrite is bounded |
-| Localhost CORS gets blocked by some Office web policies | Provide `bind --cors-origin=*` escape hatch + document |
-| Office 365 update breaks manifest compatibility | Pin `DefaultMinVersion` and run a CI matrix of versions quarterly |
-| Token leakage via logs | Pino redacts by default; lint rule preventing raw `console.log` in `bridge/src` |
+| Risk                                                                 | Mitigation                                                                      |
+| -------------------------------------------------------------------- | ------------------------------------------------------------------------------- |
+| Custom function streaming unavailable on Mac → UX feels async-broken | Document in README; phase it back into roadmap                                  |
+| Users without Node.js cannot run Bridge                              | Ship pre-built Bridge binaries for macOS / Windows                              |
+| Hermes protocol changes (drops OAI-compat)                           | `hermes-client.ts` is the only file referencing types; rewrite is bounded       |
+| Localhost CORS gets blocked by some Office web policies              | Provide `bind --cors-origin=*` escape hatch + document                          |
+| Office 365 update breaks manifest compatibility                      | Pin `DefaultMinVersion` and run a CI matrix of versions quarterly               |
+| Token leakage via logs                                               | Pino redacts by default; lint rule preventing raw `console.log` in `bridge/src` |
 
 ## 12. Open Questions (deferred)
 
